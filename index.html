@@ -34,12 +34,37 @@ th:first-child{width:76px}
 #pdf canvas{width:100%;border:1px solid #ccc;margin-top:6px}
 #msg{position:fixed;bottom:12px;left:12px;right:12px;background:#0b3d91;color:#fff;padding:12px;border-radius:12px;text-align:center;z-index:9}
 [hidden]{display:none!important}
+.tet{margin:0 0 8px;padding:10px;text-align:center;border-radius:14px;background:linear-gradient(120deg,#b3121f,#e0342b);color:#ffe9a8;border:2px solid #ffcc33;font-size:13px}
+.tet b{font-size:15px;color:#ffd84d}
+header{border-bottom:4px solid #e0342b}
+nav{display:flex;flex-wrap:wrap;gap:6px}
+nav button{flex:1 1 auto;font-size:14px;padding:8px 10px}
+nav button.on{background:#c81e2b;border-color:#ffcc33;color:#fff}
+.row input:not([type=date]){flex:1;min-width:0}
+.cal{position:relative;font-size:24px;border:1px solid #b9a6e3;border-radius:12px;padding:3px 12px;background:#fff}
+.cal input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.ct{color:#d00000}
+.none{color:#999}
+.note{text-align:justify}
+.sign{text-align:right;font-weight:800;padding-right:8%}
+@media screen and (max-width:700px){
+.scroll{overflow:visible}
+table,tbody,tr,td{display:block;width:100%}
+table{min-width:0;background:none;font-size:14px}
+tr:first-child{display:none}
+tr{margin-bottom:12px;border:2px solid #b9a6e3;border-radius:14px;overflow:hidden}
+td{border:0;border-top:1px solid #ccc;padding:8px 10px}
+td[data-b]::before{content:attr(data-b);display:block;font-weight:800;color:#8a2a78}
+.day{position:static;font-size:15px}
+.day br{display:none}
+.day{word-spacing:4px}
+}
 @page{size:A4 portrait;margin:8mm}
 @media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{background:#fff}.noprint,footer,#msg{display:none!important}main{padding:0;max-width:none}.scroll{overflow:visible}table{min-width:0;font-size:10px}tr{break-inside:avoid}.day{position:static}}
 </style></head><body>
 <header><img src="logo-001.png" alt="Logo Trung tâm"><div><b>TRUNG TÂM CUNG ỨNG DỊCH VỤ CÔNG<br>PHƯỜNG BÌNH LỢI TRUNG</b><h1>LỊCH CÔNG TÁC TUẦN</h1></div><img src="logo-002.png" alt="Logo phường"></header>
 <main>
-<select id="menu" class="noprint" aria-label="Menu"></select>
+<div class="tet noprint">🌸 <b>CHÚC MỪNG NĂM MỚI – XUÂN ĐINH MÙI 2027</b> 🐐<br>An khang thịnh vượng • Vạn sự như ý • Đoàn kết, hoàn thành xuất sắc nhiệm vụ 🧧</div><nav id="menu" class="noprint" aria-label="Menu"></nav>
 <section id="app"></section>
 </main>
 <footer><b>Chịu trách nhiệm nội dung:</b> Nguyễn Đắc Thuận<br><b>Đơn vị:</b> Trung tâm cung ứng Dịch vụ công phường Bình Lợi Trung<br><b>Địa chỉ:</b> 323/7 Lê Quang Định, phường Bình Lợi Trung, Tp HCM<br><b>Số điện thoại:</b> 0935.00.55.88<br><b>Email:</b> skygatevn@gmail.com</footer>
@@ -66,10 +91,11 @@ function menu(v){
   if(me)o.push(['nhap','✍️ Nhập thông tin']);
   if(me?.role=='admin')o.push(['tk','👥 Quản lý tài khoản']);
   o.push(me?['out','🚪 Đăng xuất ('+me.ten+')']:['in','🔐 Đăng nhập']);
-  $('#menu').innerHTML=o.map(([k,t])=>`<option value="${k}">${esc(t)}</option>`).join('');
-  $('#menu').value=v;run(views[v]);
+  $('#menu').innerHTML=o.map(([k,t])=>`<button data-v="${k}">${esc(t)}</button>`).join('');
+  mark(v);run(views[v]);
 }
-$('#menu').onchange=e=>e.target.value=='out'?logout():menu(e.target.value);
+const mark=v=>document.querySelectorAll('#menu button').forEach(b=>b.classList.toggle('on',b.dataset.v==v));
+$('#menu').onclick=e=>{const v=e.target.dataset.v;if(v)v=='out'?logout():menu(v)};
 
 const field=([n,l,t,x=''])=>`<label>${l}</label>`+(t=='area'?`<textarea name="${n}" rows="3" ${x}></textarea>`:t=='sel'?`<select name="${n}">${x}</select>`:`<input name="${n}" type="${t||'text'}" ${x}>`);
 function form(title,fields,data,save){
@@ -99,9 +125,13 @@ function editEvent(ev={}){
     monday=add(ngay,-((new Date(ngay).getUTCDay()+6)%7));toast('Đã lưu');menu('lich');
   });
   const i=app.querySelector('[name=ngay]');
+  const w=document.createElement('div');w.className='row';i.before(w);w.append(i);
+  w.insertAdjacentHTML('beforeend','<span class="cal">📅<input type="date" aria-label="Chọn ngày trên lịch"></span>');
+  const c=w.querySelector('[type=date]');c.value=ev.ngay||today;
+  c.onclick=()=>{try{c.showPicker()}catch{}};c.onchange=()=>{if(c.value)i.value=vn(c.value)};
   i.oninput=e=>{if(e.inputType?.startsWith('delete'))return;const s=i.value;if(/^\d\d$/.test(s)||/^\d\d\/\d\d$/.test(s))i.value=s+'/'};
 }
-const evHtml=e=>`<div class="ev"><b>${esc(e.gio)}${e.coquan?' ('+esc(e.coquan)+')':''}</b> ${esc(e.noidung)}${[['diadiem','Địa điểm'],['chutri','Chủ trì'],['thanhphan','Thành phần'],['phancong','Phân công']].map(([k,l])=>e[k]?`<br><i>${l}:</i> ${esc(e[k])}`:'').join('')}${me?`<div class="noprint"><button onclick="$('#menu').value='nhap';editEvent(events.find(x=>x.id==${e.id}))">Sửa</button> <button onclick="del('delEvent',${e.id},'lich')">Xóa</button></div>`:''}</div>`;
+const evHtml=e=>`<div class="ev"><b>${esc(e.gio)}${e.coquan?' ('+esc(e.coquan)+')':''}</b> ${esc(e.noidung)}${[['diadiem','Địa điểm'],['chutri','Chủ trì'],['thanhphan','Thành phần'],['phancong','Phân công']].map(([k,l])=>e[k]?`<br><b>${l}:</b> ${k=='chutri'?`<b class="ct">${esc(e[k])}</b>`:esc(e[k])}`:'').join('')}${me?`<div class="noprint"><button onclick="mark('nhap');editEvent(events.find(x=>x.id==${e.id}))">Sửa</button> <button onclick="del('delEvent',${e.id},'lich')">Xóa</button></div>`:''}</div>`;
 
 async function pdfView(id){
   const box=$('#pdf');box.textContent='Đang tải tệp PDF…';
@@ -122,7 +152,7 @@ const views={
   async lich(){
     events=await api('week',{from:monday},true);
     const days=['Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy','Chủ Nhật'], bs=['Sáng','Chiều','Tối'];
-    app.innerHTML=`<div class="row noprint"><button id="pv">◀</button><button id="now">Tuần này</button><button id="nx">▶</button><button onclick="print()">🖨️ In / PDF</button></div><h2 style="text-align:center">Tuần từ ${vn(monday)} đến ${vn(add(monday,6))}</h2><div class="scroll"><table><tr><th>Thứ, ngày</th>${bs.map(b=>`<th class="${b}">Buổi ${b.toLowerCase()}</th>`).join('')}</tr>${days.map((n,i)=>{const d=add(monday,i);return `<tr class="${d==today?'today':''}"><td class="day">${n}<br>${vn(d)}</td>${bs.map(b=>`<td class="${b}">${events.filter(e=>e.ngay==d&&e.buoi==b).map(evHtml).join('')}</td>`).join('')}</tr>`}).join('')}</table></div>`;
+    app.innerHTML=`<div class="row noprint"><button id="pv">◀</button><button id="now">Tuần này</button><button id="nx">▶</button><button onclick="print()">🖨️ In / PDF</button></div><h2 style="text-align:center">Tuần từ ${vn(monday)} đến ${vn(add(monday,6))}</h2><div class="scroll"><table><tr><th>Thứ, ngày</th>${bs.map(b=>`<th class="${b}">Buổi ${b.toLowerCase()}</th>`).join('')}</tr>${days.map((n,i)=>{const d=add(monday,i);return `<tr class="${d==today?'today':''}"><td class="day">${n} <br>${vn(d)}</td>${bs.map(b=>`<td class="${b}" data-b="Buổi ${b.toLowerCase()}">${events.filter(e=>e.ngay==d&&e.buoi==b).map(evHtml).join('')||'<span class="none">—</span>'}</td>`).join('')}</tr>`}).join('')}</table></div><p class="note"><b><i>Ghi chú:</i></b> Các phòng chuyên môn, viên chức và người lao động chủ động sắp xếp công việc theo phân công; trường hợp phát sinh lịch họp đột xuất của Đảng ủy, UBND phường sẽ được cập nhật, thông báo kịp thời trên nhóm điều hành của Trung tâm./.</p><p class="sign">Hành chính - Văn phòng</p>`;
     const go=d=>{monday=d;run(views.lich)};
     $('#pv').onclick=()=>go(add(monday,-7));$('#nx').onclick=()=>go(add(monday,7));$('#now').onclick=()=>go(add(today,-((new Date(today).getUTCDay()+6)%7)));
   },
