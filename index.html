@@ -105,7 +105,8 @@ let me=null;try{me=JSON.parse(localStorage.getItem('me'))}catch{}
 const iso=d=>d.toISOString().slice(0,10), vn=s=>s.split('-').reverse().join('/');
 const add=(s,n)=>{const d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return iso(d)};
 const today=iso(new Date(Date.now()+7*36e5));
-let monday=add(today,-((new Date(today).getUTCDay()+6)%7)), events=[];
+let monday=add(today,-((new Date(today).getUTCDay()+6)%7)), events=[], loai='ttcu';
+const lichView=()=>loai=='phuong'?'lichp':'lich';
 const toast=t=>{const m=$('#msg');m.textContent=t;m.hidden=false;setTimeout(()=>m.hidden=true,3500)};
 async function api(action,data,get){
   const r=await fetch('/api'+(get?'?'+new URLSearchParams({action,...data}):''),get?{}:{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(me?.token||'')},body:JSON.stringify({action,...data})});
@@ -116,7 +117,7 @@ async function api(action,data,get){
 const run=f=>Promise.resolve().then(f).catch(e=>toast(e.message));
 function logout(){me=null;try{localStorage.removeItem('me')}catch{}menu('lich')}
 function menu(v){
-  const o=[['lich','📅 Lịch làm việc'],['tb','📢 Bảng thông báo']];
+  const o=[['lich','📅 Lịch làm việc TTCU'],['lichp','🏛️ Lịch làm việc phường'],['tb','📢 Bảng thông báo']];
   if(me)o.push(['nhap','✍️ Nhập thông tin']);
   if(me?.role=='admin')o.push(['tk','👥 Quản lý tài khoản']);
   o.push(me?['out','🚪 Đăng xuất ('+me.ten+')']:['in','🔐 Đăng nhập']);
@@ -142,16 +143,17 @@ function editEvent(ev={}){
   const [h,m]=(ev.gio||'g').split('g');
   app.innerHTML='<datalist id="cq">'+agencies.map(a=>`<option value="${esc(a)}">`).join('')+'</datalist>';
   form(ev.id?'Sửa lịch':'Nhập lịch mới',[
+    ['loai','Nhập cho','sel','<option value="ttcu">Lịch làm việc TTCU</option><option value="phuong">Lịch làm việc phường</option>'],
     ['ngay','Ngày (dd/mm/yyyy)','text','required inputmode="numeric" maxlength="10" placeholder="dd/mm/yyyy"'],
     ['h','Giờ (0–23)','number','required min="0" max="23"'],['m','Phút (0–59)','number','required min="0" max="59"'],
     ['buoi','Buổi','sel',opts(['Sáng','Chiều','Tối'])],['coquan','Cơ quan đăng ký lịch','text','list="cq"'],
     ['noidung','Nội dung','area','required'],['diadiem','Địa điểm'],['chutri','Chủ trì'],['thanhphan','Thành phần','area'],['phancong','Phân công','area']
-  ],{...ev,h,m,ngay:vn(ev.ngay||today)},async d=>{
+  ],{...ev,loai:ev.loai||loai,h,m,ngay:vn(ev.ngay||today)},async d=>{
     const x=d.ngay.match(/^(\d\d?)\/(\d\d?)\/(\d{4})$/), p=n=>String(n).padStart(2,'0');
     const ngay=x&&`${x[3]}-${p(x[2])}-${p(x[1])}`;
     if(!x||isNaN(Date.parse(ngay))||iso(new Date(ngay))!=ngay)throw Error('Ngày không hợp lệ (dd/mm/yyyy)');
     await api('saveEvent',{...d,id:ev.id,ngay,gio:p(d.h)+'g'+p(d.m)});
-    monday=add(ngay,-((new Date(ngay).getUTCDay()+6)%7));toast('Đã lưu');menu('lich');
+    monday=add(ngay,-((new Date(ngay).getUTCDay()+6)%7));loai=d.loai;toast('Đã lưu');menu(lichView());
   });
   const i=app.querySelector('[name=ngay]');
   const w=document.createElement('div');w.className='row';i.before(w);w.append(i);
@@ -160,7 +162,7 @@ function editEvent(ev={}){
   c.onclick=()=>{try{c.showPicker()}catch{}};c.onchange=()=>{if(c.value)i.value=vn(c.value)};
   i.oninput=e=>{if(e.inputType?.startsWith('delete'))return;const s=i.value;if(/^\d\d$/.test(s)||/^\d\d\/\d\d$/.test(s))i.value=s+'/'};
 }
-const evHtml=e=>`<div class="ev"><b>${esc(e.gio)}${e.coquan?' ('+esc(e.coquan)+')':''}</b> ${esc(e.noidung)}${[['diadiem','Địa điểm'],['chutri','Chủ trì'],['thanhphan','Thành phần'],['phancong','Phân công']].map(([k,l])=>e[k]?`<br><b>${l}:</b> ${k=='chutri'?`<b class="ct">${esc(e[k])}</b>`:esc(e[k])}`:'').join('')}${me?`<div class="noprint"><button onclick="mark('nhap');editEvent(events.find(x=>x.id==${e.id}))">Sửa</button> <button onclick="del('delEvent',${e.id},'lich')">Xóa</button></div>`:''}</div>`;
+const evHtml=e=>`<div class="ev"><b>${esc(e.gio)}${e.coquan?' ('+esc(e.coquan)+')':''}</b> ${esc(e.noidung)}${[['diadiem','Địa điểm'],['chutri','Chủ trì'],['thanhphan','Thành phần'],['phancong','Phân công']].map(([k,l])=>e[k]?`<br><b>${l}:</b> ${k=='chutri'?`<b class="ct">${esc(e[k])}</b>`:esc(e[k])}`:'').join('')}${me?`<div class="noprint"><button onclick="mark('nhap');editEvent(events.find(x=>x.id==${e.id}))">Sửa</button> <button onclick="del('delEvent',${e.id},lichView())">Xóa</button></div>`:''}</div>`;
 
 async function pdfView(id){
   const box=$('#pdf');box.textContent='Đang tải tệp PDF…';
@@ -177,14 +179,18 @@ function editNotice(n={}){
     await api('saveNotice',{id:n.id,tieude:d.tieude,noidung:d.noidung,pdf,tenpdf});toast('Đã lưu');menu('tb');
   });
 }
-const views={
-  async lich(){
-    events=await api('week',{from:monday},true);
+async function week(){
+    const cur=loai, data=await api('week',{from:monday,loai},true);
+    if(cur!=loai||!['lich','lichp'].includes(document.querySelector('#menu .on')?.dataset.v))return;
+    events=data;
     const days=['Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy','Chủ Nhật'], bs=['Sáng','Chiều','Tối'];
-    app.innerHTML=`<div class="row noprint"><button id="pv">◀</button><button id="now">Tuần này</button><button id="nx">▶</button><button onclick="print()">🖨️ In / PDF</button></div><h2 style="text-align:center">Tuần từ ${vn(monday)} đến ${vn(add(monday,6))}</h2><div class="scroll"><table><tr><th>Thứ, ngày</th>${bs.map(b=>`<th class="${b}">Buổi ${b.toLowerCase()}</th>`).join('')}</tr>${days.map((n,i)=>{const d=add(monday,i);return `<tr class="${d==today?'today':''}"><td class="day">${n} <br>${vn(d)}${tetLabel(d)?` <br><span class="lunar">${tetLabel(d)}</span>`:''}</td>${bs.map(b=>`<td class="${b}" data-b="Buổi ${b.toLowerCase()}">${events.filter(e=>e.ngay==d&&e.buoi==b).map(evHtml).join('')||'<span class="none">—</span>'}</td>`).join('')}</tr>`}).join('')}</table></div><p class="note"><b><i>Ghi chú:</i></b> Các phòng chuyên môn, viên chức và người lao động chủ động sắp xếp công việc theo phân công; trường hợp phát sinh lịch họp đột xuất của Đảng ủy, UBND phường sẽ được cập nhật, thông báo kịp thời trên nhóm điều hành của Trung tâm./.</p><p class="sign">Hành chính - Văn phòng</p>`;
-    const go=d=>{monday=d;run(views.lich)};
+    app.innerHTML=`<div class="row noprint"><button id="pv">◀</button><button id="now">Tuần này</button><button id="nx">▶</button><button onclick="print()">🖨️ In / PDF</button></div><h2 style="text-align:center">${loai=='phuong'?'LỊCH LÀM VIỆC PHƯỜNG':'LỊCH LÀM VIỆC TTCU'}<br>Tuần từ ${vn(monday)} đến ${vn(add(monday,6))}</h2><div class="scroll"><table><tr><th>Thứ, ngày</th>${bs.map(b=>`<th class="${b}">Buổi ${b.toLowerCase()}</th>`).join('')}</tr>${days.map((n,i)=>{const d=add(monday,i);return `<tr class="${d==today?'today':''}"><td class="day">${n} <br>${vn(d)}${tetLabel(d)?` <br><span class="lunar">${tetLabel(d)}</span>`:''}</td>${bs.map(b=>`<td class="${b}" data-b="Buổi ${b.toLowerCase()}">${events.filter(e=>e.ngay==d&&e.buoi==b).map(evHtml).join('')||'<span class="none">—</span>'}</td>`).join('')}</tr>`}).join('')}</table></div><p class="note"><b><i>Ghi chú:</i></b> Các phòng chuyên môn, viên chức và người lao động chủ động sắp xếp công việc theo phân công; trường hợp phát sinh lịch họp đột xuất của Đảng ủy, UBND phường sẽ được cập nhật, thông báo kịp thời trên nhóm điều hành của Trung tâm./.</p><p class="sign">Hành chính - Văn phòng</p>`;
+    const go=d=>{monday=d;run(week)};
     $('#pv').onclick=()=>go(add(monday,-7));$('#nx').onclick=()=>go(add(monday,7));$('#now').onclick=()=>go(add(today,-((new Date(today).getUTCDay()+6)%7)));
-  },
+  }
+const views={
+  lich(){loai='ttcu';return week()},
+  lichp(){loai='phuong';return week()},
   async tb(){
     const list=await api('notices',{},true);
     app.innerHTML=(me?'<div class="row"><button id="new">➕ Đăng thông báo</button></div>':'')+'<div id="pdf"></div>'+(list.map((n,i)=>`<article class="card"><h2>${esc(n.tieude)}</h2><small>${n.tao}</small><p style="white-space:pre-wrap">${esc(n.noidung)}</p>${n.tenpdf?`<button onclick="run(()=>pdfView(${n.id}));scrollTo(0,0)">📎 Xem ${esc(n.tenpdf)}</button> `:''}${me?`<button data-i="${i}">Sửa</button> <button onclick="del('delNotice',${n.id},'tb')">Xóa</button>`:''}</article>`).join('')||'<p class="card">Chưa có thông báo.</p>');
