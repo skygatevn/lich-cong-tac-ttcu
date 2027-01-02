@@ -6,6 +6,7 @@ function init(sql) {
   return ready ||= (async () => {
     await sql`create table if not exists users(id serial primary key, login text unique not null, ten text not null, sdt text default '', email text default '', donvi text default '', chucdanh text default '', pass text not null, role text not null default 'staff', locked boolean not null default false)`;
     await sql`create table if not exists events(id serial primary key, ngay date not null, gio text not null, buoi text not null, coquan text default '', noidung text not null, diadiem text default '', chutri text default '', thanhphan text default '', phancong text default '')`;
+    await sql`alter table events add column if not exists loai text not null default 'ttcu'`;
     await sql`create table if not exists notices(id serial primary key, tieude text not null, noidung text default '', pdf text, tenpdf text, tao timestamptz default now())`;
   })().catch(e => { ready = null; throw e; });
 }
@@ -35,7 +36,7 @@ export default async function handler(req, res) {
 
     switch (b.action) {
       case 'week':
-        return res.json(await sql`select *, to_char(ngay,'YYYY-MM-DD') ngay from events where ngay between ${s('from')}::date and ${s('from')}::date + 6 order by events.ngay, gio`);
+        return res.json(await sql`select *, to_char(ngay,'YYYY-MM-DD') ngay from events where ngay between ${s('from')}::date and ${s('from')}::date + 6 and loai = ${s('loai') === 'phuong' ? 'phuong' : 'ttcu'} order by events.ngay, gio`);
       case 'notices':
         return res.json(await sql`select id,tieude,noidung,tenpdf,to_char(tao at time zone 'Asia/Ho_Chi_Minh','DD/MM/YYYY HH24:MI') tao from notices order by id desc limit 30`);
       case 'pdf': {
@@ -61,8 +62,9 @@ export default async function handler(req, res) {
         need();
         if (!/^\d{4}-\d\d-\d\d$/.test(s('ngay')) || !/^([01]\d|2[0-3])g[0-5]\d$/.test(s('gio')) || !['Sáng', 'Chiều', 'Tối'].includes(s('buoi')) || !s('noidung')) fail('Kiểm tra lại ngày, giờ, buổi và nội dung');
         const v = ['ngay', 'gio', 'buoi', 'coquan', 'noidung', 'diadiem', 'chutri', 'thanhphan', 'phancong'].map(s);
-        if (id) await sql`update events set ngay=${v[0]},gio=${v[1]},buoi=${v[2]},coquan=${v[3]},noidung=${v[4]},diadiem=${v[5]},chutri=${v[6]},thanhphan=${v[7]},phancong=${v[8]} where id=${id}`;
-        else await sql`insert into events(ngay,gio,buoi,coquan,noidung,diadiem,chutri,thanhphan,phancong) values(${v[0]},${v[1]},${v[2]},${v[3]},${v[4]},${v[5]},${v[6]},${v[7]},${v[8]})`;
+        const loai = s('loai') === 'phuong' ? 'phuong' : 'ttcu';
+        if (id) await sql`update events set ngay=${v[0]},gio=${v[1]},buoi=${v[2]},coquan=${v[3]},noidung=${v[4]},diadiem=${v[5]},chutri=${v[6]},thanhphan=${v[7]},phancong=${v[8]},loai=${loai} where id=${id}`;
+        else await sql`insert into events(ngay,gio,buoi,coquan,noidung,diadiem,chutri,thanhphan,phancong,loai) values(${v[0]},${v[1]},${v[2]},${v[3]},${v[4]},${v[5]},${v[6]},${v[7]},${v[8]},${loai})`;
         break;
       }
       case 'delEvent': need(); await sql`delete from events where id=${id}`; break;
